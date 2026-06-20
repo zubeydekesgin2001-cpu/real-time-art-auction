@@ -1,0 +1,144 @@
+﻿@page "/board"
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.SignalR.Client
+@inject NavigationManager Navigation
+
+<h3>🎨 Art Auction</h3>
+
+<div class="card p-3">
+
+    <h4>Starry Night</h4>
+
+    <p>
+        <strong>Current Price:</strong>
+        @CurrentPrice PLN
+    </p>
+
+    <p>
+        <strong>Leading Bidder:</strong>
+        @LeadingBidder
+    </p>
+
+    <p>
+        <strong>Time Left:</strong>
+        @TimeLeft
+    </p>
+
+    @if (TimeLeft == "00:00")
+    {
+        <p style="color:red">
+            <strong>AUCTION FINISHED</strong>
+        </p>
+    }
+
+    <hr />
+
+    <div>
+        <label>Name:</label>
+        <input @bind="UserName" />
+    </div>
+
+    <br />
+
+    <div>
+        <label>Bid Amount:</label>
+        <input type="number" @bind="BidAmount" />
+    </div>
+
+    <br />
+
+    <button @onclick="PlaceBid"
+            disabled="@(TimeLeft == "00:00")">
+        Place Bid
+    </button>
+
+    <hr />
+
+    <h5>Bid History</h5>
+
+    <ul>
+        @foreach (var bid in BidHistory)
+        {
+            <li>@bid</li>
+        }
+    </ul>
+
+</div>
+
+@code {
+
+    private HubConnection? hubConnection;
+
+    private decimal CurrentPrice = 1000;
+
+    private string LeadingBidder = "No bids yet";
+
+    private string TimeLeft = "05:00";
+
+    private string UserName = "";
+
+    private decimal BidAmount;
+
+    private List<string> BidHistory = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        hubConnection = new HubConnectionBuilder()
+            .WithUrl(Navigation.ToAbsoluteUri("/auctionHub"))
+            .WithAutomaticReconnect()
+            .Build();
+
+        // Reconnect sonrası tekrar auction grubuna katıl
+        hubConnection.Reconnected += async (connectionId) =>
+        {
+            await hubConnection.InvokeAsync(
+                "JoinAuction",
+                1);
+        };
+
+        hubConnection.On<string, decimal>(
+            "BidPlaced",
+            (bidder, amount) =>
+            {
+                LeadingBidder = bidder;
+                CurrentPrice = amount;
+
+                BidHistory.Insert(
+                    0,
+                    $"{bidder} bid {amount} PLN");
+
+                InvokeAsync(StateHasChanged);
+            });
+
+        hubConnection.On<int>(
+            "TimerUpdated",
+            (seconds) =>
+            {
+                TimeSpan time =
+                    TimeSpan.FromSeconds(seconds);
+
+                TimeLeft =
+                    time.ToString(@"mm\:ss");
+
+                InvokeAsync(StateHasChanged);
+            });
+
+        await hubConnection.StartAsync();
+
+        await hubConnection.InvokeAsync(
+            "JoinAuction",
+            1);
+    }
+
+    private async Task PlaceBid()
+    {
+        if (hubConnection is null)
+            return;
+
+        await hubConnection.InvokeAsync(
+            "PlaceBid",
+            1,
+            UserName,
+            BidAmount);
+    }
+}

@@ -1,0 +1,24 @@
+﻿@page "/test_js"
+
+@rendermode InteractiveServer
+@* Wstrzyknięcie usługi do obsługi JavaScript Interop *@
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Blazor JS Demo</PageTitle>
+
+<h1>Witaj w Blazor!</h1>
+
+<p>Kliknij poniższy przycisk, aby uruchomić skrypt JavaScript i zobaczyć log w konsoli przeglądarki.</p>
+
+@* Ważne: Przycisk musi działać interaktywnie, dlatego dodajemy dyrektywę @rendermode *@
+<button class="btn btn-primary" @onclick="UruchomJs">
+    Uruchom console.log
+</button>
+
+@code {
+    private async Task UruchomJs()
+    {
+        // Wywołujemy funkcję JS o nazwie 'wyswietlLogWKonsoli' i przekazujemy parametr
+        await JSRuntime.InvokeVoidAsync("wyswietlLogWKonsoli", "Witaj z kodu C#!");
+    }
+}
